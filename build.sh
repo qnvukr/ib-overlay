@@ -1,10 +1,15 @@
 #!/bin/sh
 
+# ============ EC6108V9 (Hi3798MV100 / HiWiFi HC56A5) 专用构建 ============
+# 架构: sunxi/cortexa7 (ARMv7, arm_cortex-a7_neon-vfpv4)
 # 先执行 prepare-packages.sh 此脚本用于拷贝所有自定义ipk到packages目录
 sh prepare-packages.sh
 # 以下是仓库内的包名 你可以在openwrt官网仓库查询插件名称
-# https://downloads.openwrt.org/releases/24.10.2/packages/x86_64/luci/
-# https://mirrors.aliyun.com/openwrt/releases/24.10.2/packages/x86_64/luci/
+# 你的盒子架构对应的源:
+# https://mirrors.aliyun.com/openwrt/releases/24.10.2/targets/sunxi/cortexa7/packages
+# https://mirrors.aliyun.com/openwrt/releases/24.10.2/packages/arm_cortex-a7_neon-vfpv4/luci/
+
+# === 基础包 ===
 BASE_PACKAGES=""
 BASE_PACKAGES="$BASE_PACKAGES curl"
 BASE_PACKAGES="$BASE_PACKAGES -dnsmasq"
@@ -14,6 +19,8 @@ BASE_PACKAGES="$BASE_PACKAGES luci"
 BASE_PACKAGES="$BASE_PACKAGES bash"
 BASE_PACKAGES="$BASE_PACKAGES luci-i18n-ttyd-zh-cn"
 BASE_PACKAGES="$BASE_PACKAGES openssh-sftp-server"
+BASE_PACKAGES="$BASE_PACKAGES openssh-client"
+BASE_PACKAGES="$BASE_PACKAGES openssh-keygen"
 BASE_PACKAGES="$BASE_PACKAGES luci-i18n-package-manager-zh-cn"
 BASE_PACKAGES="$BASE_PACKAGES luci-compat"
 BASE_PACKAGES="$BASE_PACKAGES luci-i18n-firewall-zh-cn"
@@ -29,39 +36,69 @@ BASE_PACKAGES="$BASE_PACKAGES luci-i18n-filemanager-zh-cn"
 BASE_PACKAGES="$BASE_PACKAGES luci-i18n-p910nd-zh-cn"
 #BASE_PACKAGES="$BASE_PACKAGES luci-i18n-openvpn-zh-cn"
 
+# === WiFi 驱动 (MT7915 双频 + USB WiFi) ===
+BASE_PACKAGES="$BASE_PACKAGES kmod-mt76"
+BASE_PACKAGES="$BASE_PACKAGES kmod-mt76-connac"
+BASE_PACKAGES="$BASE_PACKAGES kmod-mt7915e"
+BASE_PACKAGES="$BASE_PACKAGES kmod-mt7921e"
+BASE_PACKAGES="$BASE_PACKAGES kmod-mt7921u"
+BASE_PACKAGES="$BASE_PACKAGES kmod-rtl8812au"
+BASE_PACKAGES="$BASE_PACKAGES kmod-rtl8821cu"
+BASE_PACKAGES="$BASE_PACKAGES kmod-rtl8822bu"
+BASE_PACKAGES="$BASE_PACKAGES kmod-rtl8822ce"
+BASE_PACKAGES="$BASE_PACKAGES kmod-rtl8852ae"
+BASE_PACKAGES="$BASE_PACKAGES kmod-brcmfmac"
+BASE_PACKAGES="$BASE_PACKAGES hostapd"
+BASE_PACKAGES="$BASE_PACKAGES iw"
+BASE_PACKAGES="$BASE_PACKAGES iwinfo"
+BASE_PACKAGES="$BASE_PACKAGES wireless-regdb"
+BASE_PACKAGES="$BASE_PACKAGES luci-app-wireless"
+BASE_PACKAGES="$BASE_PACKAGES luci-i18n-wireless-zh-cn"
+# === WiFi 驱动结束 ===
+
+# === USB 网络驱动 (千兆 USB 网卡 rtl8153 / ax88179) ===
+BASE_PACKAGES="$BASE_PACKAGES kmod-usb-net-rtl8152"
+BASE_PACKAGES="$BASE_PACKAGES kmod-usb-net-ax88179_172a"
+BASE_PACKAGES="$BASE_PACKAGES kmod-usb-core"
+BASE_PACKAGES="$BASE_PACKAGES kmod-usb-ehci"
+BASE_PACKAGES="$BASE_PACKAGES kmod-usb-ohci"
+# === USB 网络驱动结束 ===
+
 
 
 # 下面是自定义的包 你可以用#注释掉不需要的包 也可以添加更多的包 
-# 使用条件:在extra-packages下放置了相关run或者ipk
+# ⚠️ 注意: extra-packages 下的 .run 文件必须是 arm_cortex-a7 架构的
+#    原项目的 .run 都是 x86_64，你的 ARM 盒子用不了，需要找对应架构版本
+#    或者去掉 CUSTOM_PACKAGES 里的引用，只用官方仓库的包
 CUSTOM_PACKAGES=""
-# 第三方插件 文件传输 luci-app-filetransfer
+# 第三方插件 文件传输 (需要对应架构的 ipk)
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-lib-fs"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-lua-runtime"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-filetransfer"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-filetransfer-zh-cn"
-# 第三方插件 argon主题 luci-theme-argon 紫色主题 3个ipk
+# 第三方插件 argon主题 (需要对应架构的 ipk)
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-theme-argon"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-argon-config-zh-cn"
 CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-argon-config"
 
-# 第三方插件 istore 应用商店
+# 第三方插件 istore 应用商店 (需 ARM 版)
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-store"
 # 第三方插件 首页和网络向导
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-quickstart"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-quickstart-zh-cn"
 
-# 第三方插件 luci-app-adguardhome 去广告
+# 第三方插件 luci-app-adguardhome 去广告 (需 ARM 版二进制)
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-adguardhome"
-# 第三方插件 openclash 内核放在files/etc/openclash/core/clash_meta 若不勾选则不集成
+# 第三方插件 openclash (需 ARM 版内核)
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-openclash"
-# 第三方插件 luci-app-passwall 包含内部组件
+# 第三方插件 luci-app-passwall
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-passwall"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-passwall-zh-cn"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES geoview"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES xray-core"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES sing-box"
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES hysteria"
-# 第三方插件 luci-app-ssr-plus 尤其注意要包含 shadowsocks-libev-ss-server
+# 第三方插件 luci-app-ssr-plus
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-app-ssr-plus"
 # 第三方插件 luci-app-homeproxy
 #CUSTOM_PACKAGES="$CUSTOM_PACKAGES luci-i18n-homeproxy-zh-cn"
